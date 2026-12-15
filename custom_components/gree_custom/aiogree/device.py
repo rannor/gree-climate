@@ -1273,7 +1273,7 @@ class GreeDevice:
             raw_c, bit = gree_get_target_temp_props_from_c(math.floor(value + 0.5))
 
         offset = TARGET_TEMPERATURE_OFFSETS.get(self._target_temp_prop, 0)
-        props = {self._target_temp_prop: raw_c - offset}
+        props = {self._target_temp_prop: max(raw_c - offset, 0)}
         for prop in self._half_degree_props():
             if prop is self._target_temp_bit_prop:
                 props[prop] = bit

@@ -1,0 +1,110 @@
+# Rebuilds master from the latest hass-gree/gree-climate release plus the
+# patches in kkp/, and publishes it as release <upstream>-kkp.<REVISION>.
+# Upstream's own workflows are dropped from the fork, so this file is the only
+# workflow, and it must stay byte-identical across rebuilds (GITHUB_TOKEN may
+# not change workflow files).
+name: KKP sync from upstream
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Upstream tag to build on (empty = latest release)"
+        required: false
+  push:
+    branches: [master]
+    paths: ["kkp/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kkp-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: hass-gree/gree-climate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out target version
+        id: v
+        run: |
+          set -euo pipefail
+          up="${{ github.event.inputs.upstream_tag }}"
+          if [ -z "$up" ]; then
+            up=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          fi
+          rev=$(tr -d '[:space:]' < kkp/REVISION)
+          version="${up}-kkp.${rev}"
+          echo "upstream=$up" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $version already exists, nothing to do."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Building $version"
+          fi
+
+      - name: Rebuild on upstream and apply patches
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          up="${{ steps.v.outputs.upstream }}"
+          version="${{ steps.v.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Keep our own files before switching to the upstream tree
+          keep=$(mktemp -d)
+          cp -r kkp "$keep/kkp"
+          cp .github/workflows/kkp-sync.yml "$keep/kkp-sync.yml"
+
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$up:refs/tags/upstream-$up"
+          git checkout -q -B build "refs/tags/upstream-$up"
+
+          # Drop upstream workflows, put ours and the kkp/ folder back
+          git rm -q -r --ignore-unmatch .github/workflows
+          mkdir -p .github/workflows
+          cp "$keep/kkp-sync.yml" .github/workflows/kkp-sync.yml
+          rm -rf kkp && cp -r "$keep/kkp" kkp
+
+          for p in kkp/*.patch; do
+            echo "Applying $p"
+            git apply --3way --whitespace=nowarn "$p" || {
+              echo "::error::$p does not apply to upstream $up. Update the patch in kkp/."
+              exit 1
+            }
+          done
+
+          manifest=custom_components/gree_custom/manifest.json
+          jq --arg v "$version" '.version = $v' "$manifest" > "$manifest.tmp"
+          mv "$manifest.tmp" "$manifest"
+
+          git add -A
+          git commit -q -m "KKP $version: upstream $up + kkp/ patches"
+          git push --force origin build:master
+          git tag "$version"
+          git push origin "refs/tags/$version"
+
+      - name: Publish release
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          version="${{ steps.v.outputs.version }}"
+          up="${{ steps.v.outputs.upstream }}"
+          {
+            echo "Upstream [$up](https://github.com/$UPSTREAM/releases/tag/$up) with the KKP patches in \`kkp/\`:"
+            echo
+            for p in kkp/*.patch; do echo "- \`$(basename "$p")\`"; done
+          } > notes.md
+          gh release create "$version" --target master --title "$version" --notes-file notes.md
