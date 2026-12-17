@@ -28,8 +28,8 @@ from .aiogree.const import (
     MAX_TEMP_F,
     MIN_HUM_COOL_P,
     MIN_HUM_DRY_P,
-    MIN_TEMP_C,
-    MIN_TEMP_F,
+    ZONE_MIN_TEMP_C,
+    ZONE_MIN_TEMP_F,
 )
 from .aiogree.device import GreeDevice
 from .const import (
@@ -98,9 +98,9 @@ NUMBER_TYPES: list[GreeNumberDescription] = [
         device_class=NumberDeviceClass.TEMPERATURE,
         mode=NumberMode.BOX,
         min_func=lambda device: (
-            MIN_TEMP_F
+            ZONE_MIN_TEMP_F
             if device.target_temperature_unit is TemperatureUnits.F
-            else MIN_TEMP_C
+            else ZONE_MIN_TEMP_C
         ),
         max_func=lambda device: (
             MAX_TEMP_F
