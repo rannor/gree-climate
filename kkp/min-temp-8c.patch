@@ -1,0 +1,62 @@
+diff --git a/custom_components/gree_custom/aiogree/const.py b/custom_components/gree_custom/aiogree/const.py
+index f158aeb..1809d24 100755
+--- a/custom_components/gree_custom/aiogree/const.py
++++ b/custom_components/gree_custom/aiogree/const.py
+@@ -30,10 +30,15 @@ PROBE_TIMEOUT = 5.0
+ # rejected is not shown for ever.
+ HELD_VALUE_TTL = 8.0
+ 
+-MIN_TEMP_C = 16
++# 8 matches the core Gree integration; units accept SetTem 8 in Heat.
++MIN_TEMP_C = 8
+ MAX_TEMP_C = 30
+ 
+-MIN_TEMP_F = 61
++MIN_TEMP_F = 46
++
++# A zone's StTem is Celsius minus 16, so a zone cannot go below 16 C / 61 F.
++ZONE_MIN_TEMP_C = 16
++ZONE_MIN_TEMP_F = 61
+ MAX_TEMP_F = 86
+ 
+ MIN_HUM_COOL_P = 40
+diff --git a/custom_components/gree_custom/aiogree/device.py b/custom_components/gree_custom/aiogree/device.py
+index 927c126..d60da51 100755
+--- a/custom_components/gree_custom/aiogree/device.py
++++ b/custom_components/gree_custom/aiogree/device.py
+@@ -1273,7 +1273,7 @@ class GreeDevice:
+             raw_c, bit = gree_get_target_temp_props_from_c(math.floor(value + 0.5))
+ 
+         offset = TARGET_TEMPERATURE_OFFSETS.get(self._target_temp_prop, 0)
+-        props = {self._target_temp_prop: raw_c - offset}
++        props = {self._target_temp_prop: max(raw_c - offset, 0)}
+         for prop in self._half_degree_props():
+             if prop is self._target_temp_bit_prop:
+                 props[prop] = bit
+diff --git a/custom_components/gree_custom/number.py b/custom_components/gree_custom/number.py
+index f215be3..b114122 100755
+--- a/custom_components/gree_custom/number.py
++++ b/custom_components/gree_custom/number.py
+@@ -28,8 +28,8 @@ from .aiogree.const import (
+     MAX_TEMP_F,
+     MIN_HUM_COOL_P,
+     MIN_HUM_DRY_P,
+-    MIN_TEMP_C,
+-    MIN_TEMP_F,
++    ZONE_MIN_TEMP_C,
++    ZONE_MIN_TEMP_F,
+ )
+ from .aiogree.device import GreeDevice
+ from .const import (
+@@ -98,9 +98,9 @@ NUMBER_TYPES: list[GreeNumberDescription] = [
+         device_class=NumberDeviceClass.TEMPERATURE,
+         mode=NumberMode.BOX,
+         min_func=lambda device: (
+-            MIN_TEMP_F
++            ZONE_MIN_TEMP_F
+             if device.target_temperature_unit is TemperatureUnits.F
+-            else MIN_TEMP_C
++            else ZONE_MIN_TEMP_C
+         ),
+         max_func=lambda device: (
+             MAX_TEMP_F
