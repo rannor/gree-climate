@@ -1,0 +1,59 @@
+diff --git a/custom_components/gree_custom/aiogree/const.py b/custom_components/gree_custom/aiogree/const.py
+index 34586d5..538800a 100755
+--- a/custom_components/gree_custom/aiogree/const.py
++++ b/custom_components/gree_custom/aiogree/const.py
+@@ -54,10 +54,15 @@ CLOUD_BIND_REPLY_TIMEOUT = 0.2
+ # rejected is not shown for ever.
+ HELD_VALUE_TTL = 8.0
+ 
+-MIN_TEMP_C = 16
++# 8 matches the core Gree integration. Units accept SetTem 8 in Heat.
++MIN_TEMP_C = 8
+ MAX_TEMP_C = 30
+ 
+-MIN_TEMP_F = 61
++MIN_TEMP_F = 46
++
++# A zone's StTem is Celsius minus 16, so a zone cannot go below 16 C / 61 F.
++ZONE_MIN_TEMP_C = 16
++ZONE_MIN_TEMP_F = 61
+ MAX_TEMP_F = 86
+ 
+ MIN_HUM_COOL_P = 40
+diff --git a/custom_components/gree_custom/aiogree/features/temperature.py b/custom_components/gree_custom/aiogree/features/temperature.py
+index b9d5f7d..1891a0f 100644
+--- a/custom_components/gree_custom/aiogree/features/temperature.py
++++ b/custom_components/gree_custom/aiogree/features/temperature.py
+@@ -309,7 +309,7 @@ class TargetTemperature(WritableFeature[float]):
+             raw_c, bit = gree_get_target_temp_props_from_c(math.floor(value + 0.5))
+ 
+         offset = TARGET_TEMPERATURE_OFFSETS.get(self.column, 0)
+-        props = {self.column: raw_c - offset}
++        props = {self.column: max(raw_c - offset, 0)}
+         for prop in self._half_degree_props():
+             if prop is self.bit_column:
+                 props[prop] = bit
+diff --git a/custom_components/gree_custom/number.py b/custom_components/gree_custom/number.py
+index 443b20c..98fa4c8 100755
+--- a/custom_components/gree_custom/number.py
++++ b/custom_components/gree_custom/number.py
+@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
+ from homeassistant.helpers.entity_platform import AddEntitiesCallback
+ 
+ from .aiogree.api import HumidityControlMode, OperationMode, TemperatureUnits
+-from .aiogree.const import MAX_TEMP_C, MAX_TEMP_F, MIN_TEMP_C, MIN_TEMP_F
++from .aiogree.const import MAX_TEMP_C, MAX_TEMP_F, ZONE_MIN_TEMP_C, ZONE_MIN_TEMP_F
+ from .aiogree.device import GreeDevice
+ from .aiogree.features.humidity import HumidityControl
+ from .aiogree.features.mode import Mode, in_its_modes
+@@ -82,7 +82,9 @@ NUMBER_TYPES: list[GreeNumberDescription] = [
+         device_class=NumberDeviceClass.TEMPERATURE,
+         mode=NumberMode.BOX,
+         min_func=lambda device: (
+-            MIN_TEMP_F if temperature_unit(device) is TemperatureUnits.F else MIN_TEMP_C
++            ZONE_MIN_TEMP_F
++            if temperature_unit(device) is TemperatureUnits.F
++            else ZONE_MIN_TEMP_C
+         ),
+         max_func=lambda device: (
+             MAX_TEMP_F if temperature_unit(device) is TemperatureUnits.F else MAX_TEMP_C

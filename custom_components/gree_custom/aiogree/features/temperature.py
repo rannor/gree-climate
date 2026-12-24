@@ -309,7 +309,7 @@ class TargetTemperature(WritableFeature[float]):
             raw_c, bit = gree_get_target_temp_props_from_c(math.floor(value + 0.5))
 
         offset = TARGET_TEMPERATURE_OFFSETS.get(self.column, 0)
-        props = {self.column: raw_c - offset}
+        props = {self.column: max(raw_c - offset, 0)}
         for prop in self._half_degree_props():
             if prop is self.bit_column:
                 props[prop] = bit

@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .aiogree.api import HumidityControlMode, OperationMode, TemperatureUnits
-from .aiogree.const import MAX_TEMP_C, MAX_TEMP_F, MIN_TEMP_C, MIN_TEMP_F
+from .aiogree.const import MAX_TEMP_C, MAX_TEMP_F, ZONE_MIN_TEMP_C, ZONE_MIN_TEMP_F
 from .aiogree.device import GreeDevice
 from .aiogree.features.humidity import HumidityControl
 from .aiogree.features.mode import Mode, in_its_modes
@@ -82,7 +82,9 @@ NUMBER_TYPES: list[GreeNumberDescription] = [
         device_class=NumberDeviceClass.TEMPERATURE,
         mode=NumberMode.BOX,
         min_func=lambda device: (
-            MIN_TEMP_F if temperature_unit(device) is TemperatureUnits.F else MIN_TEMP_C
+            ZONE_MIN_TEMP_F
+            if temperature_unit(device) is TemperatureUnits.F
+            else ZONE_MIN_TEMP_C
         ),
         max_func=lambda device: (
             MAX_TEMP_F if temperature_unit(device) is TemperatureUnits.F else MAX_TEMP_C

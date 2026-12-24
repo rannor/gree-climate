@@ -43,5 +43,5 @@
     "aiomqtt",
     "pydantic"
   ],
-  "version": "5.0.16"
+  "version": "5.0.16-kkp.1"
 }

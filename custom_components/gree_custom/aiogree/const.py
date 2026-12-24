@@ -54,10 +54,15 @@ CLOUD_BIND_REPLY_TIMEOUT = 0.2
 # rejected is not shown for ever.
 HELD_VALUE_TTL = 8.0
 
-MIN_TEMP_C = 16
+# 8 matches the core Gree integration. Units accept SetTem 8 in Heat.
+MIN_TEMP_C = 8
 MAX_TEMP_C = 30
 
-MIN_TEMP_F = 61
+MIN_TEMP_F = 46
+
+# A zone's StTem is Celsius minus 16, so a zone cannot go below 16 C / 61 F.
+ZONE_MIN_TEMP_C = 16
+ZONE_MIN_TEMP_F = 61
 MAX_TEMP_F = 86
 
 MIN_HUM_COOL_P = 40
